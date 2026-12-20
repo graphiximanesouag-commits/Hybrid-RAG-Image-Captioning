@@ -174,6 +174,22 @@ Our results highlight two crucial methodological lessons: (1) **evaluation metri
 
 ---
 
+## 13.1 One-Page Comparison of Hybrid RAG Groups (G7 vs. G8 vs. G9)
+*(Required by instructor clarification: one-page comparison of the three groups assigned to Hybrid RAG, highlighting methods and results.)*
+
+| Dimension | Our Group (Hybrid RAG) | Peer Group A (G7/G8/G9) | Peer Group B (G7/G8/G9) |
+|---|---|---|---|
+| **Dense Encoder & Index** | `CLIP ViT-B-32` (`512`-d, `FAISS IndexFlatIP`) | *TBD from peer repo* | *TBD from peer repo* |
+| **Sparse Representation** | `YOLO (yolo26n.pt)` labels + `BM25Okapi` | *TBD* | *TBD* |
+| **Fusion Strategy** | Reciprocal Rank Fusion (`k = 60`) + object-overlap filter | *TBD* | *TBD* |
+| **Generator / VLM** | `BLIP-base` + `FLAN-T5-small/base` (and BLIP-free arm) | *TBD* | *TBD* |
+| **Primary CIDEr (Test)** | `1.4186` (v2) / `0.6111` (Pure Grounded) | *TBD* | *TBD* |
+| **BLEU-4 / METEOR / ROUGE-L** | `0.3822` / `0.5258` / `0.5983` | *TBD* | *TBD* |
+| **Hallucination (`CHAIR_s`)** | `6.06%` (v2) / `18.18%` (Pure Grounded) | *TBD* | *TBD* |
+| **Avg Retrieval / Total Latency** | `38.85 ms` retrieval / `1,663 ms` end-to-end | *TBD* | *TBD* |
+
+---
+
 ## 14. Limitations
 - `FLAN-T5-small` (80M) lacks cross-attention over image patches; scaling to `FLAN-T5-base` / `LLaVA` / `Qwen-VL` on GPU (`colab/Phase2_Colab_GPU.ipynb`) addresses this bottleneck.
 - `yolo26n.pt` (`conf = 0.25`) is restricted to 80 COCO categories and misses fine-grained attributes/relations.

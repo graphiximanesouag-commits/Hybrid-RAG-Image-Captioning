@@ -111,16 +111,25 @@ def paired_statistical_comparison(
         stat, p_val = stats.ttest_rel(b, a)
         test_used = "Paired Student's t-test"
         cohens_d = mean_diff / std_diff if std_diff > 0 else 0.0
+        # Hedges' g small-sample correction factor J = 1 - 3 / (4*df - 1)
+        j_corr = 1.0 - (3.0 / max(1.0, 4.0 * (n - 1) - 1.0))
+        hedges_g = cohens_d * j_corr
         effect_val = round(float(cohens_d), 4)
         effect_name = "Cohen's d"
+        extra_effect = {"hedges_g": round(float(hedges_g), 4)}
     else:
         stat, p_val = stats.wilcoxon(b, a, zero_method="wilcox")
         test_used = "Wilcoxon signed-rank test"
         # Approximate z from p-value for Rosenthal's r = |z| / sqrt(n)
         z_abs = float(stats.norm.isf(max(p_val, 1e-16) / 2.0))
         rosenthal_r = z_abs / math.sqrt(n)
+        # Matched-pairs rank-biserial correlation: r_rb = 1 - (2 * W) / (n_nonzero * (n_nonzero + 1) / 2)
+        nz = int(np.sum(diff != 0))
+        total_rank_sum = nz * (nz + 1) / 2.0
+        rank_biserial = (1.0 - (2.0 * float(stat)) / total_rank_sum) if total_rank_sum > 0 else 0.0
         effect_val = round(float(rosenthal_r), 4)
         effect_name = "Rosenthal's r"
+        extra_effect = {"rank_biserial_r": round(float(rank_biserial), 4)}
 
     # Post-hoc statistical power using observed Cohen's d
     obs_d = abs(mean_diff / std_diff) if std_diff > 0 else 0.0
@@ -141,6 +150,7 @@ def paired_statistical_comparison(
         "significant": bool(p_val < corrected_alpha),
         "effect_size_name": effect_name,
         "effect_size": effect_val,
+        **extra_effect,
         "ci_95": ci_95,
         "post_hoc_power": round(min(1.0, max(0.0, power)), 4),
     }
