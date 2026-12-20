@@ -115,48 +115,52 @@ def spatial_relation(b1, b2):
     return "above" if dy > 0 else "below"
 
 
-def analyze_instances(inst_path: Path, selected_ids: set):
+def analyze_instances_multi(inst_path: Path, split_id_sets: dict[str, set]):
     with open(inst_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
     cat_map = {c["id"]: c["name"] for c in data["categories"]}
+    all_wanted = set().union(*split_id_sets.values())
     by_img = defaultdict(list)
     for ann in data["annotations"]:
-        if ann["image_id"] in selected_ids:
-            by_img[ann["image_id"]].append((cat_map[ann["category_id"]], ann["bbox"]))
+        iid = ann["image_id"]
+        if iid in all_wanted:
+            by_img[iid].append((cat_map[ann["category_id"]], ann["bbox"]))
 
-    class_counts = Counter()
-    objs_per_img = []
-    co_occ = Counter()
-    spatial_counts = Counter()
+    results = {}
+    for split_name, selected_ids in split_id_sets.items():
+        class_counts = Counter()
+        objs_per_img = []
+        co_occ = Counter()
+        spatial_counts = Counter()
 
-    for img_id in selected_ids:
-        items = by_img.get(img_id, [])
-        objs_per_img.append(len(items))
-        unique_cats = sorted({cat for cat, _ in items})
-        for cat, _ in items:
-            class_counts[cat] += 1
-        for a, b in combinations(unique_cats, 2):
-            co_occ[(a, b)] += 1
-        # Sample up to first 6 boxes per image for spatial relations
-        for (_, b1), (_, b2) in combinations(items[:6], 2):
-            spatial_counts[spatial_relation(b1, b2)] += 1
+        for img_id in selected_ids:
+            items = by_img.get(img_id, [])
+            objs_per_img.append(len(items))
+            unique_cats = sorted({cat for cat, _ in items})
+            for cat, _ in items:
+                class_counts[cat] += 1
+            for a, b in combinations(unique_cats, 2):
+                co_occ[(a, b)] += 1
+            for (_, b1), (_, b2) in combinations(items[:6], 2):
+                spatial_counts[spatial_relation(b1, b2)] += 1
 
-    return {
-        "total_images": len(selected_ids),
-        "images_with_annotations": sum(1 for x in objs_per_img if x > 0),
-        "empty_images": sum(1 for x in objs_per_img if x == 0),
-        "total_objects": int(sum(objs_per_img)),
-        "avg_objects_per_image": round(float(np.mean(objs_per_img)), 3),
-        "median_objects_per_image": float(np.median(objs_per_img)),
-        "max_objects_per_image": int(max(objs_per_img)) if objs_per_img else 0,
-        "unique_categories": len(class_counts),
-        "top_50_categories": dict(class_counts.most_common(50)),
-        "spatial_relations": dict(spatial_counts),
-        "objs_per_img_list": objs_per_img,
-        "co_occ": co_occ,
-        "class_counts": class_counts,
-    }
+        results[split_name] = {
+            "total_images": len(selected_ids),
+            "images_with_annotations": sum(1 for x in objs_per_img if x > 0),
+            "empty_images": sum(1 for x in objs_per_img if x == 0),
+            "total_objects": int(sum(objs_per_img)),
+            "avg_objects_per_image": round(float(np.mean(objs_per_img)), 3),
+            "median_objects_per_image": float(np.median(objs_per_img)),
+            "max_objects_per_image": int(max(objs_per_img)) if objs_per_img else 0,
+            "unique_categories": len(class_counts),
+            "top_50_categories": dict(class_counts.most_common(50)),
+            "spatial_relations": dict(spatial_counts),
+            "objs_per_img_list": objs_per_img,
+            "co_occ": co_occ,
+            "class_counts": class_counts,
+        }
+    return results
 
 
 def analyze_captions_before_after(cap_json: Path):
@@ -296,10 +300,17 @@ def main():
     with open(SPLITS_PATH, "r", encoding="utf-8") as f:
         splits = json.load(f)
 
-    print("Analyzing COCO instances (Train, Validation, Test)...")
-    train_inst = analyze_instances(ANNOTATIONS_DIR / "instances_train2017.json", set(splits["train"]))
-    val_inst = analyze_instances(ANNOTATIONS_DIR / "instances_train2017.json", set(splits["validation"]))
-    test_inst = analyze_instances(ANNOTATIONS_DIR / "instances_val2017.json", set(splits["test"]))
+    print("Analyzing COCO instances (Train, Validation, Test)...", flush=True)
+    tr_va_inst = analyze_instances_multi(
+        ANNOTATIONS_DIR / "instances_train2017.json",
+        {"train": set(splits["train"]), "validation": set(splits["validation"])},
+    )
+    train_inst = tr_va_inst["train"]
+    val_inst = tr_va_inst["validation"]
+    test_inst = analyze_instances_multi(
+        ANNOTATIONS_DIR / "instances_val2017.json",
+        {"test": set(splits["test"])},
+    )["test"]
 
     print("Analyzing captions Before vs. After preprocessing...")
     train_cap = analyze_captions_before_after(PROCESSED_DIR / "train_captions.json")
