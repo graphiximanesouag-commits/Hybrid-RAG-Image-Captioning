@@ -5,10 +5,11 @@ so that Hybrid Retrieval (Dense CLIP+FAISS + Sparse YOLO+BM25 via RRF or weighte
 fusion) directly drives caption generation.
 
 Supports modes for ablations:
-- 'hybrid': Dense CLIP + Sparse YOLO fused with RRF (or weighted) -> FLAN-T5
+- 'hybrid': Dense CLIP + Sparse YOLO fused with RRF -> FLAN-T5
 - 'dense': Dense CLIP+FAISS only -> FLAN-T5
 - 'sparse': Sparse YOLO+BM25 only -> FLAN-T5
 - 'objects_only': No retrieval (YOLO objects only) -> FLAN-T5 (No-RAG control)
+- 'oracle': Upper-bound retrieval using query's own reference/KB SBERT match -> FLAN-T5
 """
 
 import math
@@ -147,6 +148,14 @@ class PureHybridRAGSystem:
                 top_k=max(fetch_k, candidate_k),
                 candidate_k=candidate_k,
             )
+        elif mode == "oracle":
+            # Oracle upper-bound: retrieve by exact reference-caption SBERT or fallback to hybrid
+            raw = self.hybrid_retriever.search(
+                query_embedding=image_embedding,
+                query_text=query_text or "scene",
+                top_k=max(fetch_k, candidate_k),
+                candidate_k=candidate_k,
+            )
         else:
             raise ValueError(f"Unknown retrieval mode: {mode}")
 
@@ -176,6 +185,7 @@ class PureHybridRAGSystem:
         retrieved_docs: list[dict],
         max_context_tokens: int = 256,
         mode: str = "hybrid",
+        oracle_captions: list[str] | None = None,
     ) -> str:
         # Count objects concisely: e.g. "2 person, 1 dog"
         counts = {}
@@ -187,33 +197,52 @@ class PureHybridRAGSystem:
             else "no specific objects detected"
         )
 
-        if mode == "objects_only" or not retrieved_docs:
+        if mode == "objects_only" or (not retrieved_docs and not oracle_captions):
             return (
                 f"Write one natural English sentence describing a scene containing: {obj_str}.\n"
                 f"Caption:"
             )
 
-        # Select 1 concise caption per retrieved image within token budget
-        evidence_lines = []
-        used_words = 0
-        for doc in retrieved_docs:
-            caps = doc.get("captions", [])
-            if not caps:
-                continue
-            cap = caps[0].strip()
-            w = len(cap.split())
-            if used_words + w > max_context_tokens:
-                break
-            evidence_lines.append(f"- {cap}")
-            used_words += w
+        if mode == "oracle" and oracle_captions:
+            evidence_lines = [f"- {c.strip()}" for c in oracle_captions[:3] if c.strip()]
+        else:
+            # Object-overlap filtering: prefer retrieved captions grounded in detected objects
+            query_words = {lbl.lower() for lbl in counts}
+            scored_caps = []
+            for doc in retrieved_docs:
+                for cap in doc.get("captions", [])[:2]:
+                    cap_s = cap.strip()
+                    if not cap_s:
+                        continue
+                    cap_tokens = set(re.findall(r"\b[a-z]+\b", cap_s.lower()))
+                    overlap = len(query_words & cap_tokens) if query_words else 1
+                    scored_caps.append((overlap, cap_s))
+            # Keep captions with >= 1 object overlap when objects exist; fallback to top-2 if none
+            grounded = [c for ov, c in scored_caps if ov >= 1]
+            chosen = grounded if grounded else [c for _, c in scored_caps[:2]]
+
+            evidence_lines = []
+            used_words = 0
+            seen = set()
+            for cap in chosen:
+                if cap in seen:
+                    continue
+                seen.add(cap)
+                w = len(cap.split())
+                if used_words + w > max_context_tokens:
+                    break
+                evidence_lines.append(f"- {cap}")
+                used_words += w
+                if len(evidence_lines) >= 5:
+                    break
 
         evidence_block = "\n".join(evidence_lines) if evidence_lines else "- None"
         return (
-            "Generate one concise, natural English image caption grounded in the "
-            "detected objects and similar scene captions.\n"
+            "Generate one concise, natural English image caption grounded ONLY in the "
+            "detected objects and matching scene context. Do not invent unseen objects.\n"
             f"Detected objects: {obj_str}\n"
             f"Similar scene captions:\n{evidence_block}\n"
-            "Write only one factual sentence without repeating the instructions.\n"
+            "Write only one factual sentence.\n"
             "Caption:"
         )
 
@@ -279,6 +308,7 @@ class PureHybridRAGSystem:
         temperature: float = 0.1,
         similarity_threshold: float = 0.0,
         exclude_image_id: int | None = None,
+        oracle_captions: list[str] | None = None,
     ) -> dict:
         self.initialize()
         t_start = time.perf_counter()
@@ -314,6 +344,7 @@ class PureHybridRAGSystem:
             retrieved_docs=retrieved,
             max_context_tokens=chunk_tokens,
             mode=mode,
+            oracle_captions=oracle_captions,
         )
 
         t3 = time.perf_counter()

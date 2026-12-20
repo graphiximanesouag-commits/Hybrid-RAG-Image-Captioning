@@ -72,8 +72,10 @@ def load_split_items(split_name: str):
 def main():
     parser = argparse.ArgumentParser(description="Run Pure Hybrid RAG experiments")
     parser.add_argument("--split", choices=["test99", "test1000", "val100"], default="test99")
-    parser.add_argument("--mode", choices=["hybrid", "dense", "sparse", "objects_only"], default="hybrid")
+    parser.add_argument("--mode", choices=["hybrid", "dense", "sparse", "objects_only", "oracle"], default="hybrid")
     parser.add_argument("--flan-model", default="google/flan-t5-small")
+    parser.add_argument("--clip-model", default="ViT-B-32")
+    parser.add_argument("--clip-pretrained", default="openai")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--chunk-tokens", type=int, default=256)
     parser.add_argument("--temperature", type=float, default=0.1)
@@ -95,7 +97,11 @@ def main():
     items = load_split_items(args.split)
     print(f"Loaded {len(items)} images for split={args.split}, mode={args.mode}")
 
-    system = PureHybridRAGSystem(flan_model_name=args.flan_model)
+    system = PureHybridRAGSystem(
+        flan_model_name=args.flan_model,
+        clip_model_name=args.clip_model,
+        clip_pretrained=args.clip_pretrained,
+    )
     system.initialize()
 
     for idx, it in enumerate(tqdm(items, desc=tag), start=1):
@@ -110,6 +116,7 @@ def main():
             temperature=args.temperature,
             similarity_threshold=args.sim_threshold,
             exclude_image_id=it["image_id"] if it["exclude_self"] else None,
+            oracle_captions=it["references"] if args.mode == "oracle" else None,
         )
         preds[key] = {
             "image_id": it["image_id"],

@@ -453,7 +453,7 @@
         -1.1007,
         -0.6584
       ],
-      "post_hoc_power": 0.0
+      "post_hoc_power": 1.0
     },
     {
       "comparison": "Pure_Sparse_small vs BLIP_Baseline",
@@ -495,7 +495,7 @@
         -1.1597,
         -0.7156
       ],
-      "post_hoc_power": 0.0
+      "post_hoc_power": 1.0
     },
     {
       "comparison": "NoRAG_ObjectsOnly vs Hybrid_RAG_v2",
@@ -537,7 +537,7 @@
         -1.0779,
         -0.6784
       ],
-      "post_hoc_power": 0.0
+      "post_hoc_power": 1.0
     },
     {
       "comparison": "Pure_Sparse_small vs Hybrid_RAG_v2",
@@ -558,7 +558,7 @@
         -1.28,
         -0.8726
       ],
-      "post_hoc_power": 0.0
+      "post_hoc_power": 1.0
     },
     {
       "comparison": "Pure_Hybrid_small vs Hybrid_RAG_v2",
@@ -579,7 +579,7 @@
         -1.1386,
         -0.7339
       ],
-      "post_hoc_power": 0.0
+      "post_hoc_power": 1.0
     },
     {
       "comparison": "Pure_Dense_small vs NoRAG_ObjectsOnly",

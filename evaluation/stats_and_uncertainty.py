@@ -10,11 +10,16 @@ def _paired_ttest_power(effect_size: float, n: int, alpha: float) -> float:
     if effect_size <= 0 or n < 3:
         return 0.0
     df = n - 1
-    nc = effect_size * math.sqrt(n)
+    nc = abs(effect_size) * math.sqrt(n)
     t_crit = float(stats.t.ppf(1.0 - alpha / 2.0, df))
-    # P(|T| > t_crit) under non-central t(df, nc)
-    power = float(1.0 - stats.nct.cdf(t_crit, df, nc) + stats.nct.cdf(-t_crit, df, nc))
-    return min(1.0, max(0.0, power))
+    p_upper = float(stats.nct.sf(t_crit, df, nc))
+    p_lower = float(stats.nct.cdf(-t_crit, df, nc))
+    power = p_upper + p_lower
+    if not math.isfinite(power):
+        # Normal approximation fallback for extreme non-centrality
+        z_crit = float(stats.norm.ppf(1.0 - alpha / 2.0))
+        power = float(stats.norm.sf(z_crit - nc) + stats.norm.cdf(-z_crit - nc))
+    return round(min(1.0, max(0.0, power)), 4)
 
 
 def compute_ece(confidences: list[float], correctness: list[float], n_bins: int = 10) -> dict:

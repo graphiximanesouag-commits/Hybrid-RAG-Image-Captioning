@@ -18,6 +18,14 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from generation.caption_generation import CaptionGenerationSystem
+from generation.pure_hybrid_rag import PureHybridRAGSystem
+
+
+@st.cache_resource
+def load_pure_system():
+    pure = PureHybridRAGSystem()
+    pure.initialize()
+    return pure
 
 
 # ============================================================
@@ -244,6 +252,22 @@ with st.sidebar:
 
     st.markdown("---")
 
+    st.markdown("### 🎛️ Pipeline Mode")
+    pipeline_mode = st.radio(
+        "Select architecture:",
+        ["Phase 2: Pure Hybrid RAG (No BLIP)", "Phase 1: BLIP + Hybrid RAG (v2)"],
+        index=0,
+    )
+    retrieval_mode = "hybrid"
+    if pipeline_mode.startswith("Phase 2"):
+        retrieval_mode = st.selectbox(
+            "Retrieval Strategy:",
+            ["hybrid", "dense", "sparse", "objects_only"],
+            index=0,
+        )
+
+    st.markdown("---")
+
     st.markdown("### ⚙️ System Components")
 
     components = [
@@ -395,12 +419,6 @@ if uploaded_file is not None:
 
         try:
 
-            with st.spinner(
-                "Loading AI models and retrieval indexes..."
-            ):
-
-                system = load_system()
-
             with tempfile.NamedTemporaryFile(
                 suffix=Path(uploaded_file.name).suffix,
                 delete=False
@@ -408,6 +426,39 @@ if uploaded_file is not None:
 
                 temp_file.write(uploaded_file.getvalue())
                 temp_image_path = temp_file.name
+
+            if pipeline_mode.startswith("Phase 2"):
+                with st.spinner("Loading Pure Hybrid RAG (No BLIP)..."):
+                    pure_sys = load_pure_system()
+                with st.spinner(f"Running Pure Hybrid RAG ({retrieval_mode})..."):
+                    p2_res = pure_sys.generate(temp_image_path, mode=retrieval_mode)
+
+                st.success("Phase 2 caption generated successfully!")
+                st.divider()
+                st.markdown("## 📊 Phase 2 Results (BLIP-Free)")
+                st.markdown("### 1. Detected Objects (YOLO)")
+                if p2_res["detected_objects"]:
+                    st.write(" | ".join(f"`{o}`" for o in p2_res["detected_objects"]))
+                else:
+                    st.info("No YOLO objects detected — gracefully fell back to Dense CLIP retrieval.")
+                st.markdown("### 2. Retrieved KB Image IDs")
+                st.write(p2_res["retrieved_image_ids"] or "None (No-RAG mode)")
+                st.markdown("### 3. Generated Caption (FLAN-T5)")
+                st.markdown(
+                    f'<div class="result-box"><div class="caption-text">{html.escape(p2_res["generated_caption"])}</div></div>',
+                    unsafe_allow_html=True,
+                )
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Confidence", f"{p2_res['confidence']:.3f}")
+                c2.metric("Token Entropy", f"{p2_res['entropy']:.3f}")
+                c3.metric("Total Latency", f"{p2_res['latency_ms']['total']:.0f} ms")
+                st.stop()
+
+            with st.spinner(
+                "Loading AI models and retrieval indexes..."
+            ):
+
+                system = load_system()
 
             with st.spinner(
                 "Running Hybrid RAG pipeline..."

@@ -174,6 +174,29 @@ def evaluate_file(
         "uncertainty": uncertainty,
         "avg_latency_ms": round(float(np.mean(latencies)), 2) if latencies else None,
         "per_image": per_image,
+        "per_image_rows": [
+            {
+                "image_id": int(k),
+                "method": name,
+                "generated_caption": clean_preds[k].get("generated_caption", "").strip(),
+                "confidence": clean_preds[k].get("confidence"),
+                "entropy": clean_preds[k].get("entropy"),
+                "BLEU-4": round(per_image[k].get("BLEU-4", 0.0), 4),
+                "METEOR": round(per_image[k].get("METEOR", 0.0), 4) if "METEOR" in per_image[k] else None,
+                "ROUGE-L": round(per_image[k].get("ROUGE-L", 0.0), 4),
+                "CIDEr": round(per_image[k].get("CIDEr", 0.0), 4),
+                "SPICE": round(per_image[k].get("SPICE", 0.0), 4) if "SPICE" in per_image[k] else None,
+                "BERTScore_F1": round(per_image[k].get("BERTScore_F1", 0.0), 4) if "BERTScore_F1" in per_image[k] else None,
+                "object_hallucination": halluc["per_image"].get(k, {}).get("object_hallucination", False),
+                "hallucinated_objects": "; ".join(halluc["per_image"].get(k, {}).get("hallucinated_objects", [])),
+                "latency_ms": (
+                    clean_preds[k]["latency_ms"]["total"]
+                    if isinstance(clean_preds[k].get("latency_ms"), dict)
+                    else None
+                ),
+            }
+            for k in sorted(per_image.keys(), key=int)
+        ],
     }
 
 
@@ -231,7 +254,7 @@ def main():
     out_json = RESULTS_DIR / f"{args.out_name}.json"
     summary_payload = {
         "systems": [
-            {k: v for k, v in r.items() if k != "per_image"}
+            {k: v for k, v in r.items() if k not in ("per_image", "per_image_rows")}
             for r in reports
         ],
         "statistical_comparisons_CIDEr": stats_results,
@@ -255,6 +278,24 @@ def main():
             writer.writerow(row)
 
     print(f"\nSaved Phase 2 report:\n  JSON: {out_json}\n  CSV:  {out_csv}")
+
+    # Export unified per-image dataset (PDF Sec. 13.3)
+    per_img_rows = [row for r in reports for row in r.get("per_image_rows", [])]
+    if per_img_rows:
+        per_img_csv = RESULTS_DIR / f"{args.out_name}_per_image.csv"
+        per_img_json = RESULTS_DIR / f"{args.out_name}_per_image.json"
+        p_fields = [
+            "image_id", "method", "generated_caption", "confidence", "entropy",
+            "BLEU-4", "METEOR", "ROUGE-L", "CIDEr", "SPICE", "BERTScore_F1",
+            "object_hallucination", "hallucinated_objects", "latency_ms",
+        ]
+        with open(per_img_csv, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=p_fields, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(per_img_rows)
+        with open(per_img_json, "w", encoding="utf-8") as f:
+            json.dump(per_img_rows, f, indent=2, ensure_ascii=False)
+        print(f"  Per-image CSV:  {per_img_csv}\n  Per-image JSON: {per_img_json}")
 
 
 if __name__ == "__main__":
