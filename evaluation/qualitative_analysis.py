@@ -26,15 +26,16 @@ def main():
     parser.add_argument("--predictions", required=True, help="Path to predictions JSON")
     parser.add_argument("--n", type=int, default=5, help="Examples per category")
     parser.add_argument("--out-name", default="qualitative_traces.json")
+    parser.add_argument("--val-only", action="store_true")
     args = parser.parse_args()
 
     with open(args.predictions, "r", encoding="utf-8") as f:
         preds = json.load(f)
 
-    gt_objects = load_gt_coco_objects([
-        ANNOTATIONS_DIR / "instances_train2017.json",
-        ANNOTATIONS_DIR / "instances_val2017.json",
-    ])
+    inst_files = [ANNOTATIONS_DIR / "instances_val2017.json"]
+    if not args.val_only:
+        inst_files.insert(0, ANNOTATIONS_DIR / "instances_train2017.json")
+    gt_objects = load_gt_coco_objects(inst_files)
     _, per_img = compute_caption_metrics(preds, use_bertscore=False, use_spice=False)
     halluc = evaluate_hallucinations(preds, gt_objects)["per_image"]
 

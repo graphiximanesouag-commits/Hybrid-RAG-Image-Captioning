@@ -52,14 +52,34 @@ $$\text{RRF}(d) = \frac{1}{k + \text{rank}_{\text{dense}}(d)} + \frac{1}{k + \te
 | **Hybrid RAG v1** | 0.5164 | 0.1859 | 0.3935 | 0.4238 | 0.7684 | 0.1313 | 0.1000 | 0.2626 | 0.2727 |
 | **Hybrid RAG v2** *(14.1% BLIP fallback)* | **0.7646** | 0.3822 | **0.5258** | **0.5983** | 1.4186 | 0.0606 | 0.0486 | **0.1212** | 0.2424 |
 
-### 8.2 Phase 2 Pure Hybrid RAG & 100 vs. 1,000 Test Comparison
-*(Insert results from `evaluation/results_phase2/phase2_full_comparison.csv` and `retrieval_eval_coco_gt.csv` / `retrieval_eval_sbert.csv`.)*
+### 8.2 Non-Circular Retrieval Evaluation (`validation`, `n = 99` / `96`)
+| Criterion | Method | R@1 | R@5 | R@10 | P@5 | P@10 | MRR@10 | Latency (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **COCO GT Jaccard ≥ 0.5** | Dense (CLIP) | 0.0041 | 0.0219 | 0.0395 | 0.4747 | 0.4495 | 0.6067 | **6.70** |
+| **COCO GT Jaccard ≥ 0.5** | Sparse (BM25) | 0.0062 | 0.0336 | **0.0647** | **0.6271** | 0.6052 | **0.7218** | 26.97 |
+| **COCO GT Jaccard ≥ 0.5** | **Hybrid (RRF)** | **0.0065** | **0.0341** | 0.0625 | 0.6263 | **0.6172** | 0.7195 | 38.85 |
+| **SBERT Cosine ≥ 0.55** | Dense (CLIP) | 0.0085 | 0.0397 | 0.0737 | 0.5798 | 0.5525 | 0.7006 | **6.06** |
+| **SBERT Cosine ≥ 0.55** | Sparse (BM25) | 0.0087 | 0.0345 | 0.0561 | 0.4316 | 0.4021 | 0.5601 | 25.41 |
+| **SBERT Cosine ≥ 0.55** | **Hybrid (RRF)** | **0.0106** | **0.0473** | **0.0820** | **0.6121** | **0.5798** | **0.7106** | 67.41 |
+
+### 8.3 Phase 2 Full 6-System Ablation (`test99`, `n = 99`)
+| System | BLEU-1 | BLEU-4 | METEOR | ROUGE-L | CIDEr | CHAIR_s | CHAIR_i | Attr Halluc. | Rel Halluc. | Latency (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **BLIP Baseline (No RAG)** | 0.7177 | **0.4063** | 0.4961 | 0.5854 | **1.4200** | **0.0202** | **0.0163** | 0.1313 | **0.1414** | — |
+| **Hybrid RAG v2** *(BLIP+RAG)* | **0.7646** | 0.3822 | **0.5258** | **0.5983** | 1.4186 | 0.0606 | 0.0486 | 0.1212 | 0.2424 | — |
+| **No-RAG ObjectsOnly** *(FLAN-small)* | 0.4889 | 0.0917 | 0.2520 | 0.3771 | 0.5302 | 0.2424 | 0.1295 | **0.0303** | 0.3434 | 2671.66 |
+| **Pure Dense** *(FLAN-small)* | 0.5066 | 0.1253 | 0.3347 | 0.3841 | 0.5405 | 0.2626 | 0.2073 | 0.3030 | 0.4646 | **2315.28** |
+| **Pure Sparse** *(FLAN-small)* | 0.4511 | 0.0840 | 0.2836 | 0.3476 | 0.3423 | 0.3737 | 0.2500 | 0.3333 | 0.4343 | 2739.73 |
+| **Pure Hybrid** *(FLAN-small)* | 0.4886 | 0.0988 | 0.3428 | 0.3872 | 0.4824 | 0.2828 | 0.1977 | 0.3434 | 0.4545 | 2372.33 |
+
+*(Run `colab/Phase2_Colab_GPU.ipynb` on T4 GPU to append `flan-t5-base`, `BERTScore`, `SPICE`, `10-fold CV tuning`, and `test1000` rows.)*
 
 ## 9. Statistical Tests
-On `n = 99` test images (Shapiro–Wilk rejected normality with $p \le 10^{-5}$, selecting **Wilcoxon signed-rank**, Bonferroni $\alpha = 0.0167$):
+On `n = 99` test images (Shapiro–Wilk rejected normality with $p \le 0.0127$, selecting **Wilcoxon signed-rank**, Bonferroni $\alpha = 0.003333$ across 15 pairwise comparisons):
 - **Hybrid RAG v2 vs. Hybrid RAG v1:** $\Delta\text{CIDEr} = +0.6502$, $p < 10^{-6}$, **significant**, **Rosenthal's $r = 0.6705$** (large effect), 95% CI $[0.4563, 0.8442]$, power $= 1.000$.
 - **Hybrid RAG v2 vs. BLIP Baseline:** $\Delta\text{CIDEr} = -0.0014$, $p = 0.3525$, **not significant**, $r = 0.0934$, 95% CI $[-0.0965, 0.0937]$.
-*(Append Phase 2 statistical comparisons from `phase2_full_comparison.json`.)*
+- **Pure Hybrid (`FLAN-small`) vs. Pure Sparse (`FLAN-small`):** $\Delta\text{CIDEr} = +0.1401$, $p = 0.00285$, **significant** ($p < 0.00333$), **Rosenthal's $r = 0.2998$**, 95% CI $[0.0328, 0.2473]$.
+- **Pure Hybrid (`FLAN-small`) vs. Hybrid RAG v2:** $\Delta\text{CIDEr} = -0.9362$, $p < 10^{-6}$, **significant**, **Rosenthal's $r = 0.7592$**, 95% CI $[-1.1386, -0.7339]$.
 
 ## 10. Ablation Analysis
 *(Compare No-RAG `objects_only`, `dense`, `sparse`, `hybrid`, `top_k` sweep, `flan-t5-small` vs `flan-t5-base`, and `BLIP-assisted` vs `No-BLIP`.)*
