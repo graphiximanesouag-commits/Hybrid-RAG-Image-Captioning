@@ -448,10 +448,16 @@ if uploaded_file is not None:
                     f'<div class="result-box"><div class="caption-text">{html.escape(p2_res["generated_caption"])}</div></div>',
                     unsafe_allow_html=True,
                 )
-                c1, c2, c3 = st.columns(3)
+                st.markdown("### 4. Live Evaluation & Uncertainty")
+                det_objs = p2_res["detected_objects"]
+                cap_lower = p2_res["generated_caption"].lower()
+                matched = [o for o in det_objs if o.lower() in cap_lower]
+                grounding_pct = (len(matched) / len(det_objs) * 100.0) if det_objs else 100.0
+                c1, c2, c3, c4 = st.columns(4)
                 c1.metric("Confidence", f"{p2_res['confidence']:.3f}")
                 c2.metric("Token Entropy", f"{p2_res['entropy']:.3f}")
-                c3.metric("Total Latency", f"{p2_res['latency_ms']['total']:.0f} ms")
+                c3.metric("Object Grounding", f"{grounding_pct:.0f}% ({len(matched)}/{len(det_objs)})")
+                c4.metric("Total Latency", f"{p2_res['latency_ms']['total']:.0f} ms")
                 st.stop()
 
             with st.spinner(

@@ -193,6 +193,7 @@
       "significant": true,
       "effect_size_name": "Rosenthal's r",
       "effect_size": 0.2789,
+      "rank_biserial_r": 0.3664,
       "ci_95": [
         0.0299,
         0.2275

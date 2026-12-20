@@ -1,4 +1,4 @@
-﻿# Hybrid RAG Image Captioning
+# Hybrid RAG Image Captioning
 
 ## Project Description
 
