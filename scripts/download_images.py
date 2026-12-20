@@ -1,9 +1,12 @@
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
+
+CURL_BIN = shutil.which("curl") or shutil.which("curl.exe") or "curl"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATASET_DIR = BASE_DIR / "dataset"
@@ -30,7 +33,7 @@ def download_one(image_id, folder, split):
     try:
         result = subprocess.run(
             [
-                "curl.exe",
+                CURL_BIN,
                 "-k",
                 "-L",
                 "--fail",
