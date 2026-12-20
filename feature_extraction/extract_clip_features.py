@@ -4,7 +4,7 @@ from pathlib import Path
 
 import torch
 import open_clip
-from PIL import Image
+from PIL import Image, ImageOps
 from tqdm import tqdm
 
 
@@ -21,7 +21,7 @@ OUTPUT_DIR = BASE_DIR / "feature_extraction" / "results"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 BATCH_SIZE = 32
-DEVICE = "cpu"
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 MODEL_NAME = "ViT-B-32"
 PRETRAINED = "openai"
@@ -109,7 +109,7 @@ def extract_split(image_ids, split_name):
 
             try:
                 with Image.open(image_path) as image:
-                    image = image.convert("RGB")
+                    image = ImageOps.exif_transpose(image).convert("RGB")
                     image_tensor = preprocess(image)
 
                 batch_images.append(image_tensor)

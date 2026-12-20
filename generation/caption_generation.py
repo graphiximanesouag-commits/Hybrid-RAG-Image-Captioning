@@ -6,7 +6,7 @@ import torch
 import open_clip
 
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageOps
 
 from transformers import (
     BlipProcessor,
@@ -25,7 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-DEVICE = "cpu"
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 BLIP_MODEL_NAME = "Salesforce/blip-image-captioning-base"
 FLAN_MODEL_NAME = "google/flan-t5-small"
@@ -192,7 +192,7 @@ class CaptionGenerationSystem:
                 f"Image not found: {image_path}"
             )
 
-        return Image.open(image_path).convert("RGB")
+        return ImageOps.exif_transpose(Image.open(image_path)).convert("RGB")
 
     # ========================================================
     # BLIP INITIAL CAPTION

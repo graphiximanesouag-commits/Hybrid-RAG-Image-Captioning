@@ -4,7 +4,7 @@ from pathlib import Path
 
 import torch
 import open_clip
-from PIL import Image
+from PIL import Image, ImageOps
 from tqdm import tqdm
 
 
@@ -21,7 +21,7 @@ OUTPUT_PATH = OUTPUT_DIR / "test_clip_embeddings.pt"
 MODEL_NAME = "ViT-B-32"
 PRETRAINED = "openai"
 
-DEVICE = "cpu"
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 BATCH_SIZE = 32
 
 
@@ -79,7 +79,7 @@ def main():
             images = []
 
             for image_id, image_name, image_path in batch:
-                image = Image.open(image_path).convert("RGB")
+                image = ImageOps.exif_transpose(Image.open(image_path)).convert("RGB")
                 images.append(preprocess(image))
 
                 image_ids.append(image_id)
