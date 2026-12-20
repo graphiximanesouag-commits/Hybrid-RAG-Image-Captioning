@@ -35,20 +35,33 @@ def extract_split(image_ids, split_name):
 
     output_file = OUTPUT_DIR / f"{split_name}_detections.jsonl"
 
+    done_ids = set()
+    if output_file.exists():
+        with open(output_file, "r", encoding="utf-8") as existing:
+            for line in existing:
+                if line.strip():
+                    try:
+                        done_ids.add(int(json.loads(line)["image_id"]))
+                    except Exception:
+                        pass
+
+    remaining_ids = [iid for iid in image_ids if iid not in done_ids]
+    print(f"\nStarting {split_name} extraction (already done: {len(done_ids)}, remaining: {len(remaining_ids)})...")
+    if not remaining_ids:
+        return
+
     total_objects = 0
     category_counts = Counter()
     processed_images = 0
 
-    print(f"\nStarting {split_name} extraction...")
-
-    with open(output_file, "w", encoding="utf-8") as output:
+    with open(output_file, "a", encoding="utf-8") as output:
 
         for start in tqdm(
-            range(0, len(image_ids), BATCH_SIZE),
+            range(0, len(remaining_ids), BATCH_SIZE),
             desc=f"Extracting {split_name}"
         ):
 
-            batch_ids = image_ids[start:start + BATCH_SIZE]
+            batch_ids = remaining_ids[start:start + BATCH_SIZE]
 
             image_paths = [
                 IMAGES_DIR / f"{image_id:012d}.jpg"
