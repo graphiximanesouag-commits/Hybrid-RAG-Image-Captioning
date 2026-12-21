@@ -35,7 +35,12 @@ ANNOTATIONS_DIR = BASE_DIR / "dataset" / "annotations"
 RESULTS_DIR = BASE_DIR / "evaluation" / "results_phase2"
 
 
-def compute_caption_metrics(predictions: dict, use_bertscore: bool = True, use_spice: bool = True) -> tuple[dict, dict]:
+def compute_caption_metrics(
+    predictions: dict,
+    use_bertscore: bool = True,
+    use_spice: bool = True,
+    bertscore_model: str = "distilbert-base-uncased",
+) -> tuple[dict, dict]:
     """Return (summary_metrics, per_image_scores)."""
     gts = {}
     res = {}
@@ -108,7 +113,15 @@ def compute_caption_metrics(predictions: dict, use_bertscore: bool = True, use_s
             from bert_score import score as bert_score_fn
             cands = [predictions[str(nid)]["generated_caption"].strip() for nid in ids]
             refs_list = [predictions[str(nid)]["references"] for nid in ids]
-            _, _, f1 = bert_score_fn(cands, refs_list, lang="en", rescale_with_baseline=True, verbose=False)
+            _, _, f1 = bert_score_fn(
+                cands,
+                refs_list,
+                model_type=bertscore_model,
+                lang="en",
+                rescale_with_baseline=False,
+                batch_size=32,
+                verbose=False,
+            )
             f1_vals = [float(x) for x in f1]
             summary["BERTScore_F1"] = round(float(np.mean(f1_vals)), 4)
             for nid, bs in zip(ids, f1_vals):
@@ -126,6 +139,7 @@ def evaluate_file(
     gt_objects: dict[int, set[str]],
     use_bertscore: bool = True,
     use_spice: bool = True,
+    bertscore_model: str = "distilbert-base-uncased",
 ) -> dict:
     with open(pred_path, "r", encoding="utf-8") as f:
         preds = json.load(f)
@@ -140,7 +154,10 @@ def evaluate_file(
     }
 
     cap_summary, per_image = compute_caption_metrics(
-        clean_preds, use_bertscore=use_bertscore, use_spice=use_spice
+        clean_preds,
+        use_bertscore=use_bertscore,
+        use_spice=use_spice,
+        bertscore_model=bertscore_model,
     )
     halluc = evaluate_hallucinations(clean_preds, gt_objects)
 
@@ -209,6 +226,7 @@ def main():
         help="Pairs of name=path_to_predictions.json",
     )
     parser.add_argument("--no-bertscore", action="store_true")
+    parser.add_argument("--bertscore-model", default="distilbert-base-uncased")
     parser.add_argument("--no-spice", action="store_true")
     parser.add_argument("--val-only", action="store_true", help="Only load instances_val2017.json (fast)")
     parser.add_argument("--out-name", default="phase2_eval_report")
@@ -230,6 +248,7 @@ def main():
             gt_objects,
             use_bertscore=not args.no_bertscore,
             use_spice=not args.no_spice,
+            bertscore_model=args.bertscore_model,
         )
         reports.append(rep)
 

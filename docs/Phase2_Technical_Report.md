@@ -132,15 +132,15 @@ Phase 1's `retrieval_metrics.json` used YOLO-label Jaccard ≥ 0.5 as pseudo-rel
 Under semantic caption similarity (`SBERT ≥ 0.55`), **Hybrid RRF wins every single retrieval metric** while covering 100% of queries.
 
 ### 8.2 Caption Quality, Hallucination & 100 vs. 1,000 Test Comparison (`phase2_final_gpu_eval.csv`)
-| System | Split (n) | BLEU-1 | BLEU-4 | METEOR | ROUGE-L | CIDEr | CHAIR_s | CHAIR_i | Attr Halluc. | Rel Halluc. | ECE | Latency (ms) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **BLIP Baseline (No RAG)** | `test99` (99) | 0.7177 | **0.4063** | 0.4961 | 0.5854 | **1.4200** | **0.0202** | **0.0163** | 0.1313 | **0.1414** | — | — |
-| **Hybrid RAG v2** *(BLIP+RAG)* | `test99` (99) | **0.7646** | 0.3822 | **0.5258** | **0.5983** | 1.4186 | 0.0606 | 0.0486 | **0.1212** | 0.2424 | — | — |
-| **Pure Hybrid (Grounded)** *(FLAN-small)* | `test99` (99) | 0.5287 | 0.1327 | 0.3616 | 0.4207 | 0.6111 | 0.1818 | 0.1411 | 0.2626 | 0.4040 | 0.2876 | 1663.36 (CPU) |
-| **Pure Hybrid** *(FLAN-base)* | `test99` (99) | 0.5610 | 0.1695 | 0.3716 | 0.4280 | **0.6863** | 0.2121 | 0.1437 | 0.2020 | 0.4242 | 0.2104 | 454.56 (T4) |
-| **Pure Hybrid** *(FLAN-base)* | `val100` (100) | 0.5711 | 0.1275 | 0.3378 | 0.4167 | 0.6330 | **0.1700** | **0.1163** | **0.1600** | **0.3500** | **0.1981** | 446.87 (T4) |
-| **Pure Hybrid** *(FLAN-base)* | `test1000` (1,000) | 0.5473 | 0.1310 | 0.3311 | 0.4015 | 0.5541 | 0.1990 | 0.1393 | 0.2320 | 0.4110 | 0.2075 | **415.62 (T4)** |
-| **Oracle Retrieval** *(FLAN-base, Upper Bound)* | `test99` (99) | 0.9827 | 0.9223 | 0.9098 | 0.9244 | 2.6477 | 0.0101 | 0.0064 | 0.0101 | 0.0000 | 0.7794 | 442.40 (T4) |
+| System | Split (n) | BLEU-1 | BLEU-4 | METEOR | ROUGE-L | CIDEr | BERTScore | CHAIR_s | CHAIR_i | Attr Halluc. | Rel Halluc. | ECE | Latency (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **BLIP Baseline (No RAG)** | `test99` (99) | 0.7177 | **0.4063** | 0.4961 | 0.5854 | **1.4200** | 0.8822 | **0.0202** | **0.0163** | 0.1313 | **0.1414** | — | — |
+| **Hybrid RAG v2** *(BLIP+RAG)* | `test99` (99) | **0.7646** | 0.3822 | **0.5258** | **0.5983** | 1.4186 | **0.8965** | 0.0606 | 0.0486 | **0.1212** | 0.2424 | — | — |
+| **Pure Hybrid (Grounded)** *(FLAN-small)* | `test99` (99) | 0.5287 | 0.1327 | 0.3616 | 0.4207 | 0.6111 | 0.8538 | 0.1818 | 0.1411 | 0.2626 | 0.4040 | 0.2876 | 1663.36 (CPU) |
+| **Pure Hybrid** *(FLAN-base)* | `test99` (99) | 0.5610 | 0.1695 | 0.3716 | 0.4280 | **0.6863** | 0.8551 | 0.2121 | 0.1437 | 0.2020 | 0.4242 | 0.2104 | 454.56 (T4) |
+| **Pure Hybrid** *(FLAN-base)* | `val100` (100) | 0.5711 | 0.1275 | 0.3378 | 0.4167 | 0.6330 | 0.8532 | **0.1700** | **0.1163** | **0.1600** | **0.3500** | **0.1981** | 446.87 (T4) |
+| **Pure Hybrid** *(FLAN-base)* | `test1000` (1,000) | 0.5473 | 0.1310 | 0.3311 | 0.4015 | 0.5541 | 0.8510 | 0.1990 | 0.1393 | 0.2320 | 0.4110 | 0.2075 | **415.62 (T4)** |
+| **Oracle Retrieval** *(FLAN-base, Upper Bound)* | `test99` (99) | 0.9827 | 0.9223 | 0.9098 | 0.9244 | 2.6477 | 0.9770 | 0.0101 | 0.0064 | 0.0101 | 0.0000 | 0.7794 | 442.40 (T4) |
 
 *(Note: `100 vs. 1,000` comparison shows strong stability in hallucination and calibration: `CHAIR_s` `21.21%` vs `19.90%`, `CHAIR_i` `14.37%` vs `13.93%`, `ECE` `0.2104` vs `0.2075`, while GPU inference runs at ~`416 ms/image` across all `1,000` `val2017` images.)*
 

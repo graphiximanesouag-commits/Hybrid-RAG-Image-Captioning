@@ -8,7 +8,8 @@
         "BLEU-4": 0.4063,
         "METEOR": 0.4961,
         "ROUGE-L": 0.5854,
-        "CIDEr": 1.42
+        "CIDEr": 1.42,
+        "BERTScore_F1": 0.8822
       },
       "hallucination_metrics": {
         "images_evaluated": 99,
@@ -30,7 +31,8 @@
         "BLEU-4": 0.3822,
         "METEOR": 0.5258,
         "ROUGE-L": 0.5983,
-        "CIDEr": 1.4186
+        "CIDEr": 1.4186,
+        "BERTScore_F1": 0.8965
       },
       "hallucination_metrics": {
         "images_evaluated": 99,
@@ -52,7 +54,8 @@
         "BLEU-4": 0.1327,
         "METEOR": 0.3616,
         "ROUGE-L": 0.4207,
-        "CIDEr": 0.6111
+        "CIDEr": 0.6111,
+        "BERTScore_F1": 0.8538
       },
       "hallucination_metrics": {
         "images_evaluated": 99,
@@ -140,7 +143,8 @@
         "BLEU-4": 0.1695,
         "METEOR": 0.3716,
         "ROUGE-L": 0.428,
-        "CIDEr": 0.6863
+        "CIDEr": 0.6863,
+        "BERTScore_F1": 0.8551
       },
       "hallucination_metrics": {
         "images_evaluated": 99,
@@ -228,7 +232,8 @@
         "BLEU-4": 0.9223,
         "METEOR": 0.9098,
         "ROUGE-L": 0.9244,
-        "CIDEr": 2.6477
+        "CIDEr": 2.6477,
+        "BERTScore_F1": 0.977
       },
       "hallucination_metrics": {
         "images_evaluated": 99,
@@ -310,16 +315,17 @@
         "BLEU-4": 0.1275,
         "METEOR": 0.3378,
         "ROUGE-L": 0.4167,
-        "CIDEr": 0.633
+        "CIDEr": 0.633,
+        "BERTScore_F1": 0.8532
       },
       "hallucination_metrics": {
         "images_evaluated": 100,
-        "CHAIR_s": 0.17,
-        "CHAIR_i": 0.1163,
+        "CHAIR_s": 0.24,
+        "CHAIR_i": 0.186,
         "attribute_hallucination_rate": 0.16,
         "relation_hallucination_rate": 0.35,
         "total_mentioned_objects": 172,
-        "hallucinated_objects_count": 20
+        "hallucinated_objects_count": 32
       },
       "uncertainty": {
         "ece": {
@@ -392,7 +398,8 @@
         "BLEU-4": 0.131,
         "METEOR": 0.3311,
         "ROUGE-L": 0.4015,
-        "CIDEr": 0.5541
+        "CIDEr": 0.5541,
+        "BERTScore_F1": 0.851
       },
       "hallucination_metrics": {
         "images_evaluated": 1000,

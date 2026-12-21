@@ -17,6 +17,7 @@ HTML_PATH = BASE_DIR / "docs" / "_report_render.html"
 PDF_PATH = BASE_DIR / "docs" / "Phase2_Technical_Report.pdf"
 DOCX_PATH = BASE_DIR / "docs" / "Phase2_Technical_Report.docx"
 EDA_DIR = BASE_DIR / "dataset" / "visualizations" / "phase2_eda"
+P2_FIG_DIR = BASE_DIR / "evaluation" / "results_phase2" / "figures"
 
 CSS = """
 @page {
@@ -249,11 +250,15 @@ def parse_blocks(md_text: str):
 
 
 FIGS = [
-    ("top50_coco_objects.png", "Figure 1 - Top 50 COCO Object Categories in the 10,000-image Knowledge Base."),
-    ("before_after_caption_length.png", "Figure 2 - Caption Token Length Distribution Before vs. After Preprocessing."),
-    ("object_cooccurrence_heatmap.png", "Figure 3 - Top-15 Object Co-occurrence Matrix (Train KB)."),
-    ("pos_distribution.png", "Figure 4 - Part-of-Speech (POS) Distribution across 5,000 Train Captions."),
-    ("diversity_attributes_context.png", "Figure 5 - Color Attribute and Scene Context Diversity."),
+    (P2_FIG_DIR / "phase2_retrieval_noncircular.png", "Figure 1 - Non-Circular Retrieval Comparison (COCO GT Jaccard vs. SBERT Cosine)."),
+    (P2_FIG_DIR / "phase2_caption_quality.png", "Figure 2 - Caption Quality Across Baselines, Pure Hybrid RAG (100 vs. 1,000), and Oracle."),
+    (P2_FIG_DIR / "phase2_hallucinations.png", "Figure 3 - Three-Category Hallucination Rates (CHAIR_s, CHAIR_i, Attribute, Relation)."),
+    (P2_FIG_DIR / "phase2_calibration_ece.png", "Figure 4 - Uncertainty Reliability Diagram (test1000, ECE = 0.2075)."),
+    (EDA_DIR / "top50_coco_objects.png", "Figure 5 - Top 50 COCO Object Categories in the 10,000-image Knowledge Base."),
+    (EDA_DIR / "before_after_caption_length.png", "Figure 6 - Caption Token Length Distribution Before vs. After Preprocessing."),
+    (EDA_DIR / "object_cooccurrence_heatmap.png", "Figure 7 - Top-15 Object Co-occurrence Matrix (Train KB)."),
+    (EDA_DIR / "pos_distribution.png", "Figure 8 - Part-of-Speech (POS) Distribution across 5,000 Train Captions."),
+    (EDA_DIR / "diversity_attributes_context.png", "Figure 9 - Color Attribute and Scene Context Diversity."),
 ]
 
 
@@ -284,9 +289,8 @@ def render_html(blocks) -> str:
             t.append("</tbody></table>")
             out.append("".join(t))
 
-    out.append("<h2>Appendix: Exploratory Data Analysis Visualizations</h2>")
-    for fname, cap in FIGS:
-        fpath = EDA_DIR / fname
+    out.append("<h2>Appendix: Phase 2 Analytical & Exploratory Visualizations</h2>")
+    for fpath, cap in FIGS:
         if fpath.exists():
             uri = fpath.resolve().as_uri()
             out.append(f'<div class="fig-box"><img src="{uri}"/><div class="fig-cap">{html.escape(cap)}</div></div>')
@@ -382,9 +386,8 @@ def export_docx(blocks):
                     for run in p.runs:
                         run.font.size = Pt(8.2)
 
-    doc.add_heading("Appendix: Exploratory Data Analysis Visualizations", level=1)
-    for fname, cap in FIGS:
-        fpath = EDA_DIR / fname
+    doc.add_heading("Appendix: Phase 2 Analytical & Exploratory Visualizations", level=1)
+    for fpath, cap in FIGS:
         if fpath.exists():
             doc.add_picture(str(fpath), width=Inches(5.8))
             cp = doc.add_paragraph()
