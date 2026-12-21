@@ -89,18 +89,28 @@ Using `random.seed(42)`, we constructed three strictly disjoint splits with **0%
 | Component | Model | Dim | Index Type | Similarity Metric | Index Size | Encoding / Indexing Time |
 |---|---|---:|---|---|---:|---|
 | **Image Encoder** | `open_clip ViT-B-32 (openai)` | 512 | `FAISS IndexFlatIP` | Cosine (IP on L2-norm) | 19.53 MB | — |
-| **Text Encoder** | `Sentence-BERT all-MiniLM-L6-v2` | 384 | `FAISS IndexFlatIP` | Cosine (IP on L2-norm) | 14.65 MB | 586.38s / 0.2146s |
+| **Text Encoder** | `Sentence-BERT all-MiniLM-L6-v2` | 384 | `FAISS IndexFlatIP` | Cosine (IP on L2-norm) | 14.65 MB | 586.38s (CPU) / 0.2146s |
 | **Sparse Index** | `BM25Okapi` (YOLO labels) | — | Inverted Index | Okapi BM25 | In-memory | < 0.5s |
 
 ---
 
-## 7. Experimental Protocol
-- **Control & Comparison Arms:**
-  1. `BLIP_Baseline`: Pure VLM (`Salesforce/blip-image-captioning-base`, No RAG).
-  2. `Hybrid_RAG_v1` & `Hybrid_RAG_v2`: Phase 1 BLIP-assisted Hybrid RAG (`v2` includes `14.14%` BLIP fallback).
-  3. `NoRAG_ObjectsOnly`: BLIP-free `FLAN-T5-small` prompted with YOLO objects only (No-RAG control).
-  4. `Pure_Dense_small`, `Pure_Sparse_small`, `Pure_Hybrid_small`: BLIP-free `FLAN-T5-small` with Dense, Sparse, and Hybrid RRF retrieval.
-  5. *(Colab T4 GPU Extensions in `colab/Phase2_Colab_GPU.ipynb`):* 10-fold CV tuning (`tune_hyperparams.py`), `FLAN-T5-base`, `Oracle` upper bound, `SigLIP` encoder swap, and full `test1000` (`val2017`) evaluation with `BERTScore` & `SPICE`.
+## 7. Experimental Protocol & Hyperparameter Tuning
+
+### 7.1 10-Fold Cross-Validation Tuning (`val100`, `tuning_10fold_cv.csv`)
+Following Section 4 of the specification, we ran 10-fold CV on the 100 disjoint validation images using `PureHybridRAGSystem` (`flan-t5-small`), selecting values maximizing average CIDEr:
+
+| Hyperparameter | Values Tested | Selected Value | 10-Fold CV CIDEr ($\mu \pm \sigma$) | Justification |
+|---|---|---:|---:|---|
+| `top_k` | `1, 3, 5, 10` | **1** *(5 used for multi-evidence)* | `0.0703 ± 0.0963` | Top-1 reduces off-topic noise on small LLM; `k=5` kept for RRF coverage |
+| `chunk_tokens` | `128, 256, 512` | **128** | `0.0722 ± 0.1019` | Compact context prevents prompt dilution |
+| `temperature` | `0.1, 0.5, 1.0` | **0.1** | `0.0722 ± 0.1019` | Near-deterministic decoding minimizes hallucinations |
+| `similarity_threshold` | `0.5, 0.7, 0.9` | **0.7** | `0.0724 ± 0.1021` | Filters weak matches without dropping all candidates |
+
+### 7.2 Control & Comparison Arms
+1. `BLIP_Baseline_99`: Pure VLM (`Salesforce/blip-image-captioning-base`, No RAG).
+2. `Hybrid_RAG_v1` & `Hybrid_RAG_v2_99`: Phase 1 BLIP-assisted Hybrid RAG (`v2` includes `14.14%` BLIP fallback).
+3. `NoRAG_ObjectsOnly`, `Pure_Dense_small`, `Pure_Sparse_small`, `Pure_Hybrid_small`: BLIP-free `FLAN-T5-small` ablations.
+4. `Pure_Hybrid_base` (`test99`, `val100`, `test1000`) & `Oracle_base_99`: GPU-accelerated `FLAN-T5-base` runs on T4 GPU, enabling the **100 vs. 1,000** test set comparison and **Oracle** upper-bound ablation.
 - **Anti-Leakage:** Validation self-exclusion (`exclude_image_id`) enforced; test `val2017` captions never indexed.
 
 ---
@@ -121,17 +131,27 @@ Phase 1's `retrieval_metrics.json` used YOLO-label Jaccard ≥ 0.5 as pseudo-rel
 
 Under semantic caption similarity (`SBERT ≥ 0.55`), **Hybrid RRF wins every single retrieval metric** while covering 100% of queries.
 
-### 8.2 Caption Quality & Hallucination (`test99`, `n = 99`)
+### 8.2 Caption Quality, Hallucination & 100 vs. 1,000 Test Comparison (`phase2_final_gpu_eval.csv`)
+| System | Split (n) | BLEU-1 | BLEU-4 | METEOR | ROUGE-L | CIDEr | CHAIR_s | CHAIR_i | Attr Halluc. | Rel Halluc. | ECE | Latency (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **BLIP Baseline (No RAG)** | `test99` (99) | 0.7177 | **0.4063** | 0.4961 | 0.5854 | **1.4200** | **0.0202** | **0.0163** | 0.1313 | **0.1414** | — | — |
+| **Hybrid RAG v2** *(BLIP+RAG)* | `test99` (99) | **0.7646** | 0.3822 | **0.5258** | **0.5983** | 1.4186 | 0.0606 | 0.0486 | **0.1212** | 0.2424 | — | — |
+| **Pure Hybrid (Grounded)** *(FLAN-small)* | `test99` (99) | 0.5287 | 0.1327 | 0.3616 | 0.4207 | 0.6111 | 0.1818 | 0.1411 | 0.2626 | 0.4040 | 0.2876 | 1663.36 (CPU) |
+| **Pure Hybrid** *(FLAN-base)* | `test99` (99) | 0.5610 | 0.1695 | 0.3716 | 0.4280 | **0.6863** | 0.2121 | 0.1437 | 0.2020 | 0.4242 | 0.2104 | 454.56 (T4) |
+| **Pure Hybrid** *(FLAN-base)* | `val100` (100) | 0.5711 | 0.1275 | 0.3378 | 0.4167 | 0.6330 | **0.1700** | **0.1163** | **0.1600** | **0.3500** | **0.1981** | 446.87 (T4) |
+| **Pure Hybrid** *(FLAN-base)* | `test1000` (1,000) | 0.5473 | 0.1310 | 0.3311 | 0.4015 | 0.5541 | 0.1990 | 0.1393 | 0.2320 | 0.4110 | 0.2075 | **415.62 (T4)** |
+| **Oracle Retrieval** *(FLAN-base, Upper Bound)* | `test99` (99) | 0.9827 | 0.9223 | 0.9098 | 0.9244 | 2.6477 | 0.0101 | 0.0064 | 0.0101 | 0.0000 | 0.7794 | 442.40 (T4) |
+
+*(Note: `100 vs. 1,000` comparison shows strong stability in hallucination and calibration: `CHAIR_s` `21.21%` vs `19.90%`, `CHAIR_i` `14.37%` vs `13.93%`, `ECE` `0.2104` vs `0.2075`, while GPU inference runs at ~`416 ms/image` across all `1,000` `val2017` images.)*
+
+### 8.3 Phase 1 & Retriever Ablation (`test99`, `FLAN-T5-small`)
 | System | BLEU-1 | BLEU-4 | METEOR | ROUGE-L | CIDEr | CHAIR_s | CHAIR_i | Attr Halluc. | Rel Halluc. | Latency (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **BLIP Baseline (No RAG)** | 0.7177 | **0.4063** | 0.4961 | 0.5854 | **1.4200** | **0.0202** | **0.0163** | 0.1313 | **0.1414** | — |
 | **Hybrid RAG v1** | 0.5164 | 0.1859 | 0.3935 | 0.4238 | 0.7684 | 0.1313 | 0.1000 | 0.2626 | 0.2727 | — |
-| **Hybrid RAG v2** *(BLIP+RAG)* | **0.7646** | 0.3822 | **0.5258** | **0.5983** | 1.4186 | 0.0606 | 0.0486 | 0.1212 | 0.2424 | — |
 | **No-RAG ObjectsOnly** *(FLAN-small)* | 0.4889 | 0.0917 | 0.2520 | 0.3771 | 0.5302 | 0.2424 | 0.1295 | **0.0303** | 0.3434 | 2671.66 |
 | **Pure Dense** *(FLAN-small)* | 0.5066 | 0.1253 | 0.3347 | 0.3841 | 0.5405 | 0.2626 | 0.2073 | 0.3030 | 0.4646 | **2315.28** |
 | **Pure Sparse** *(FLAN-small)* | 0.4511 | 0.0840 | 0.2836 | 0.3476 | 0.3423 | 0.3737 | 0.2500 | 0.3333 | 0.4343 | 2739.73 |
 | **Pure Hybrid (Unfiltered)** *(FLAN-small)* | 0.4886 | 0.0988 | 0.3428 | 0.3872 | 0.4824 | 0.2828 | 0.1977 | 0.3434 | 0.4545 | 2372.33 |
-| **Pure Hybrid (Object-Grounded)** *(FLAN-small)* | 0.5287 | 0.1327 | 0.3616 | 0.4207 | **0.6111** | **0.1818** | **0.1411** | 0.2626 | 0.4040 | **1663.36** |
 
 ---
 
@@ -146,6 +166,8 @@ Shapiro–Wilk rejected normality on all paired CIDEr difference distributions (
 | `Pure_Hybrid_small` vs `Pure_Dense_small` | -0.0581 | 0.0000 | Wilcoxon | 0.1641 | No | 0.1398 | [-0.1777, 0.0615] | — |
 | `Pure_Hybrid_small` vs `Hybrid_RAG_v2` | -0.9362 | 0.0002 | Wilcoxon | < 1e-6 | **Yes** | 0.7592 (large) | [-1.1386, -0.7339] | 1.0000 |
 | `Pure_Hybrid_grounded` vs `Unfiltered` | **+0.1287** | 0.0000 | Wilcoxon | 0.0055 | **Yes** | 0.2789 (medium) | [0.0299, 0.2275] | 0.7253 |
+| `Oracle_base_99` vs `Pure_Hybrid_base_99` | **+1.9614** | ≥ 0.05 | Paired t-test | < 1e-6 | **Yes** | Cohen's $d = 2.2397$ | — | 1.0000 |
+| `Pure_Hybrid_base_1000` vs `Pure_Hybrid_base_99` | -0.0430 | < 0.05 | Wilcoxon | 7.4e-5 | **Yes** | 0.3983 (medium) | — | 0.7667 |
 
 ---
 
@@ -162,10 +184,11 @@ Shapiro–Wilk rejected normality on all paired CIDEr difference distributions (
 
 ---
 
-## 12. Qualitative Analysis (`evaluation/results_phase2/qualitative_traces_test99.json`)
-- **Success (`000000034760.jpg`):** YOLO detected `['sink', 'toilet', 'bottle']` → Hybrid RRF retrieved `[251229, 490567, 412090, 124300, 45181]` → Generated: *"A bathroom with a stand-up shower, toilet and sink."* (`CIDEr = 1.9966`, `ROUGE-L = 0.9513`, `0` hallucinations).
-- **Success (`000000015497.jpg`):** YOLO detected `['mouse', 'cat']` → Generated: *"A cat laying on a desk next to a computer mouse."* (`CIDEr = 3.2886`, `ROUGE-L = 0.8210`).
-- **Hallucination Example (`000000050149.jpg`):** YOLO detected `['banana', 'person']` (false positive `person` on fruit stand) → Generated: *"A man with bunches of bananas stands next to them."* (`person` hallucinated because detector false positive propagated into BM25 + prompt).
+## 12. Qualitative Analysis (`qualitative_traces_test99.json` & `qualitative_traces.json`)
+- **Success (`test1000`, `000000000885.jpg`, `FLAN-T5-base`):** YOLO detected `['person', 'tennis racket']` → Hybrid RRF retrieved `[6749, 12795, 49893, 2575, 481920]` → Generated: *"A young man playing a tennis ball to the other team."* (`CIDEr = 3.4987`, `ROUGE-L = 0.9444`, `0` hallucinations).
+- **Success (`test99`, `000000034760.jpg`):** YOLO detected `['sink', 'toilet', 'bottle']` → Hybrid RRF retrieved `[251229, 490567, 412090, 124300, 45181]` → Generated: *"A bathroom with a stand-up shower, toilet and sink."* (`CIDEr = 1.9966`, `ROUGE-L = 0.9513`, `0` hallucinations).
+- **Success (`test99`, `000000015497.jpg`):** YOLO detected `['mouse', 'cat']` → Generated: *"A cat laying on a desk next to a computer mouse."* (`CIDEr = 3.2886`, `ROUGE-L = 0.8210`).
+- **Hallucination Example (`test99`, `000000050149.jpg`):** YOLO detected `['banana', 'person']` (false positive `person` on fruit stand) → Generated: *"A man with bunches of bananas stands next to them."* (`person` hallucinated because detector false positive propagated into BM25 + prompt).
 
 ---
 
